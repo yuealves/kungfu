@@ -70,11 +70,12 @@ inline long get_socket_diff()
 
 inline long get_local_diff()
 {
-    int unix_second_num = std::chrono::seconds(std::time(NULL)).count();
-    int tick_second_num = std::chrono::duration_cast<std::chrono::seconds>(
-            get_time_now().time_since_epoch()
-    ).count();
-    return (unix_second_num - tick_second_num) * NANOSECONDS_PER_SECOND;
+    timespec tp_real, tp_mono;
+    clock_gettime(CLOCK_REALTIME, &tp_real);
+    clock_gettime(CLOCK_MONOTONIC, &tp_mono);
+    long real_ns = tp_real.tv_sec * NANOSECONDS_PER_SECOND + tp_real.tv_nsec;
+    long mono_ns = tp_mono.tv_sec * NANOSECONDS_PER_SECOND + tp_mono.tv_nsec;
+    return real_ns - mono_ns;
 }
 
 NanoTimer::NanoTimer()
