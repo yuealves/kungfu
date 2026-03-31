@@ -39,14 +39,15 @@ SET(CPACK_PACKAGE_DEFAULT_LOCATION "/opt/kungfu/master")
 SET(CPACK_PACKAGING_INSTALL_PREFIX "/opt/kungfu/master")
 
 ############################################################
-SET(TOOLCHAIN_DIR "/opt/kungfu/toolchain")
-
-SET(BOOST_INCLUDEDIR "${TOOLCHAIN_DIR}/boost-1.62.0/include")
-SET(BOOST_LIBRARYDIR "${TOOLCHAIN_DIR}/boost-1.62.0/lib")
+SET(TOOLCHAIN_DIR "/opt/kungfu/toolchain" CACHE PATH "KungFu toolchain root")
+SET(BOOST_ROOT "${TOOLCHAIN_DIR}/boost-1.62.0" CACHE PATH "Boost 1.62 root")
+SET(BOOST_INCLUDEDIR "${BOOST_ROOT}/include")
+SET(BOOST_LIBRARYDIR "${BOOST_ROOT}/lib")
 
 SET(Boost_USE_MULTITHREADED ON)
 SET(Boost_USE_STATIC_LIBS OFF)
 SET(Boost_USE_STATIC_RUNTIME OFF)
+SET(Boost_NO_SYSTEM_PATHS ON CACHE BOOL "Prefer Boost from TOOLCHAIN_DIR")
 
 FIND_PACKAGE(Boost 1.62.0 COMPONENTS locale date_time filesystem system thread serialization math_tr1 python chrono regex program_options REQUIRED)
 INCLUDE_DIRECTORIES(${BOOST_INCLUDEDIR})
@@ -54,6 +55,11 @@ INCLUDE_DIRECTORIES(${BOOST_INCLUDEDIR})
 FIND_PACKAGE(PythonInterp)
 FIND_PACKAGE(PythonLibs)
 INCLUDE_DIRECTORIES(${PYTHON_INCLUDE_PATH})
+GET_FILENAME_COMPONENT(PYTHON_LIBRARY_DIR "${PYTHON_LIBRARIES}" DIRECTORY)
+SET(KUNGFU_RUNTIME_RPATH "${BOOST_LIBRARYDIR};${PYTHON_LIBRARY_DIR}")
+SET(CMAKE_BUILD_RPATH "${KUNGFU_RUNTIME_RPATH}")
+SET(CMAKE_INSTALL_RPATH "${KUNGFU_RUNTIME_RPATH}")
+SET(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 
 ############################################################
 
@@ -72,11 +78,14 @@ SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11 -O3 -Wall")
 OPTION(BUILD_SHARED_LIBS "turn OFF for .a libs" ON)
 OPTION(USE_SERVICE "use memory service" ON)
 OPTION(USE_HASH_CODE "use hash code when writing" ON)
+OPTION(BUILD_WINGCHUN "Build wingchun components" ON)
 ############################################################
 
 ADD_SUBDIRECTORY(longfist)
 ADD_SUBDIRECTORY(yijinjing)
-ADD_SUBDIRECTORY(wingchun)
+IF(BUILD_WINGCHUN)
+    ADD_SUBDIRECTORY(wingchun)
+ENDIF()
 
 ############################################################
 SET(INFO_TXT_IN "${CMAKE_CURRENT_SOURCE_DIR}/rpm/INFO.txt")
