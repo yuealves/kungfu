@@ -25,12 +25,16 @@
 #include <vector>
 
 #include "YJJ_DECLARE.h"
-#include <boost/python/object.hpp>
 #include <boost/locale.hpp>
+
+#ifdef KUNGFU_BUILD_WITH_PYTHON
+#include <boost/python/object.hpp>
 #include <boost/python/stl_iterator.hpp>
+#endif
 
 YJJ_NAMESPACE_START
 
+#ifdef KUNGFU_BUILD_WITH_PYTHON
 /**
  * transform python list into vector with template
  */
@@ -155,6 +159,7 @@ inline void getString(const boost::python::dict &d, const string &key, char *val
         }
     }
 }
+#endif
 
 /**
  * convert gbk to utf8

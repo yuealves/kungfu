@@ -59,7 +59,7 @@ inline long get_socket_diff()
     boost::array<char, SOCKET_MESSAGE_MAX_LENGTH> input, output;
     io_service io_service;
     local::stream_protocol::socket socket(io_service);
-    socket.connect(local::stream_protocol::endpoint(PAGED_SOCKET_FILE));
+    socket.connect(local::stream_protocol::endpoint(get_paged_socket_file()));
     boost::system::error_code error;
     input[0] = TIMER_SEC_DIFF_REQUEST;
     write(socket, buffer(input), error);

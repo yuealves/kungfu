@@ -81,7 +81,10 @@ struct TDUserInfo
 
 } __attribute__((packed));
 
-#define TD_USER_INFO_FOLDER KUNGFU_JOURNAL_FOLDER "user/" /**< where we put user info files */
+inline string get_td_user_info_folder()
+{
+    return get_kungfu_journal_folder() + "user/";
+}
 /** user info file length is determined */
 const int USER_INFO_SIZE = sizeof(TDUserInfo) + 1024;
 

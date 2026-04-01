@@ -40,7 +40,7 @@ void getSocketRsp(SocketMArray &input, SocketMArray &output)
     using namespace boost::asio;
     io_service io_service;
     local::stream_protocol::socket socket(io_service);
-    socket.connect(local::stream_protocol::endpoint(PAGED_SOCKET_FILE));
+    socket.connect(local::stream_protocol::endpoint(get_paged_socket_file()));
     boost::system::error_code error;
     write(socket, buffer(input), error);
     socket.read_some(buffer(output), error);

@@ -31,58 +31,17 @@
 USING_YJJ_NAMESPACE
 using namespace boost::python;
 
-JournalReaderPtr createReader(const boost::python::list& _dirs, const boost::python::list& _jnames, const string& readerName, long startTime)
-{
-    vector<string> dirs = py_list_to_std_vector<string>(_dirs);
-    vector<string> jnames = py_list_to_std_vector<string>(_jnames);
-    return JournalReader::create(dirs, jnames, startTime, readerName);
-}
+JournalReaderPtr createReader(const boost::python::list& _dirs, const boost::python::list& _jnames, const string& readerName, long startTime);
+JournalWriterPtr createWriter(const string& dir, const string& jname, const string& writerName);
+StrategyUtilPtr createBL(const string& strategyName);
+PosHandlerPtr createPosHandler(short source, const string& js_str);
+PosHandlerPtr createEmptyPosHandler(short source);
+boost::python::list get_all_journal_names();
+boost::python::list get_available_journal_names();
+boost::python::list get_available_journal_folders();
+std::string get_journal_folder(const std::string & name);
 
-JournalWriterPtr createWriter(const string& dir, const string& jname, const string& writerName)
-{
-    return JournalWriter::create(dir, jname, writerName);
-}
-
-StrategyUtilPtr createBL(const string& strategyName)
-{
-    return StrategyUtil::create(strategyName);
-}
-
-PosHandlerPtr createPosHandler(short source, const string& js_str)
-{
-    return PosHandler::create(source, js_str);
-}
-
-PosHandlerPtr createEmptyPosHandler(short source)
-{
-    return PosHandler::create(source);
-}
-
-boost::python::list get_all_journal_names()
-{
-    JournalFinder finder;
-    return std_vector_to_py_list(finder.getAllJournalNames());
-}
-
-boost::python::list get_available_journal_names()
-{
-    JournalFinder finder;
-    return std_vector_to_py_list(finder.getAvailableJournalNames());
-}
-
-boost::python::list get_available_journal_folders()
-{
-    JournalFinder finder;
-    return std_vector_to_py_list(finder.getAvailableJournalFolders());
-}
-
-std::string get_journal_folder(const std::string & name)
-{
-    JournalFinder finder;
-    return finder.getJournalFolder(name);
-}
-
-BOOST_PYTHON_MODULE(libjournal)
+void bindJournalPython()
 {
     // nanosecond-time related
     def("nano", &getNanoTime);
@@ -161,4 +120,55 @@ BOOST_PYTHON_MODULE(libjournal)
     def("get_available_journal_names", &get_available_journal_names);
     def("get_available_journal_folders", &get_available_journal_folders);
     def("get_journal_folder", &get_journal_folder);
+}
+
+JournalReaderPtr createReader(const boost::python::list& _dirs, const boost::python::list& _jnames, const string& readerName, long startTime)
+{
+    vector<string> dirs = py_list_to_std_vector<string>(_dirs);
+    vector<string> jnames = py_list_to_std_vector<string>(_jnames);
+    return JournalReader::create(dirs, jnames, startTime, readerName);
+}
+
+JournalWriterPtr createWriter(const string& dir, const string& jname, const string& writerName)
+{
+    return JournalWriter::create(dir, jname, writerName);
+}
+
+StrategyUtilPtr createBL(const string& strategyName)
+{
+    return StrategyUtil::create(strategyName);
+}
+
+PosHandlerPtr createPosHandler(short source, const string& js_str)
+{
+    return PosHandler::create(source, js_str);
+}
+
+PosHandlerPtr createEmptyPosHandler(short source)
+{
+    return PosHandler::create(source);
+}
+
+boost::python::list get_all_journal_names()
+{
+    JournalFinder finder;
+    return std_vector_to_py_list(finder.getAllJournalNames());
+}
+
+boost::python::list get_available_journal_names()
+{
+    JournalFinder finder;
+    return std_vector_to_py_list(finder.getAvailableJournalNames());
+}
+
+boost::python::list get_available_journal_folders()
+{
+    JournalFinder finder;
+    return std_vector_to_py_list(finder.getAvailableJournalFolders());
+}
+
+std::string get_journal_folder(const std::string & name)
+{
+    JournalFinder finder;
+    return finder.getJournalFolder(name);
 }

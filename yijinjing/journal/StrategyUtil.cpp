@@ -22,9 +22,10 @@
 
 #include "StrategyUtil.h"
 #include "StrategySocketHandler.h"
-#include "TypeConvert.hpp"
 #include "PageCommStruct.h"
 #include "longfist/sys_messages.h"
+
+#include <stdexcept>
 
 USING_YJJ_NAMESPACE
 
@@ -33,12 +34,12 @@ StrategyUtil::StrategyUtil(const string& strategyName, bool isReplay)
     if (isReplay)
     {
         throw std::runtime_error("replay mode is not fully supported yet!");
-        writer = JournalWriter::create(BL_REPLAY_FOLDER, strategyName, handler);
+        writer = JournalWriter::create(get_strategy_replay_journal_folder(), strategyName, handler);
     }
     else
     {
         handler = StrategySocketHandlerPtr(new StrategySocketHandler(strategyName));
-        writer = JournalWriter::create(BL_BASE_FOLDER, strategyName, handler);
+        writer = JournalWriter::create(get_strategy_journal_folder(), strategyName, handler);
         init();
     }
 }
@@ -77,6 +78,9 @@ IntPair StrategyUtil::getRequestIds() const
     return std::make_pair(rid_start, rid_end);
 }
 
+#ifdef KUNGFU_BUILD_WITH_PYTHON
+#include "TypeConvert.hpp"
+
 boost::python::tuple StrategyUtil::getPyRids() const
 {
     return boost::python::make_tuple(rid_start, rid_end);
@@ -87,6 +91,7 @@ bool StrategyUtil::pySubscribe(boost::python::list pyTickers, int source)
     vector<string> tickers = py_list_to_std_vector<string>(pyTickers);
     return subscribeMarketData(tickers, source);
 }
+#endif
 
 bool StrategyUtil::md_subscribe(const vector<string>& tickers, short source, short msg_type)
 {

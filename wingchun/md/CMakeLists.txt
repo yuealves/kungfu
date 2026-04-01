@@ -17,10 +17,12 @@ PROJECT(wingchunmd)
 
 SET(CTP_SOURCE_FILES MDEngineCTP.cpp MDEngineCTP.h IMDEngine.cpp IMDEngine.h ../base/IEngine.cpp ../base/IEngine.h)
 ADD_LIBRARY(ctpmd SHARED ${CTP_SOURCE_FILES})
+TARGET_COMPILE_DEFINITIONS(ctpmd PRIVATE KUNGFU_BUILD_WITH_PYTHON)
 TARGET_LINK_LIBRARIES(ctpmd journal kflog thostmduserapi ${Boost_LIBRARIES})
 INSTALL(TARGETS ctpmd DESTINATION "lib/wingchun")
 
 SET(XTP_SOURCE_FILES MDEngineXTP.cpp MDEngineXTP.h IMDEngine.cpp IMDEngine.h ../base/IEngine.cpp ../base/IEngine.h)
 ADD_LIBRARY(xtpmd SHARED ${XTP_SOURCE_FILES})
+TARGET_COMPILE_DEFINITIONS(xtpmd PRIVATE KUNGFU_BUILD_WITH_PYTHON)
 TARGET_LINK_LIBRARIES(xtpmd journal kflog xtpquoteapi ${Boost_LIBRARIES})
 INSTALL(TARGETS xtpmd DESTINATION "lib/wingchun")

@@ -23,12 +23,14 @@
 #ifndef YIJINJING_DECLARE_H
 #define YIJINJING_DECLARE_H
 
-/** python is necessary in most situation,
- * to remove the annoying warning on _POSIX_C_SOURCE,
- * simply put it in the top position. */
-#include <boost/python.hpp>
 /** we use boost shared_ptr as our smart pointer */
+#ifdef KUNGFU_BUILD_WITH_PYTHON
+/** Python bindings opt in per-target so core libraries stay Python-free. */
+#include <boost/python.hpp>
+#endif
+
 #include <boost/shared_ptr.hpp>
+#include <cstdlib>
 #include <string>
 #include <vector>
 #include <map>
@@ -63,5 +65,45 @@ typedef std::pair<int, int> IntPair;
 
 /** fast type convert for moving address forward */
 #define ADDRESS_ADD(x, delta) (void*)((uintptr_t)x + delta)
+
+inline string ensure_kungfu_dir_suffix(string path)
+{
+    if (path.empty() || path[path.length() - 1] != '/')
+        path += "/";
+    return path;
+}
+
+inline string get_kungfu_data_folder()
+{
+    const char* value = std::getenv("KUNGFU_DATA_DIR");
+    if (value != nullptr && value[0] != '\0')
+        return ensure_kungfu_dir_suffix(value);
+    return string(KUNGFU_FOLDER);
+}
+
+inline string get_kungfu_journal_folder()
+{
+    return get_kungfu_data_folder() + "journal/";
+}
+
+inline string get_kungfu_socket_folder()
+{
+    return get_kungfu_data_folder() + "socket/";
+}
+
+inline string get_kungfu_log_folder()
+{
+    return get_kungfu_data_folder() + "log/";
+}
+
+inline string get_paged_journal_folder()
+{
+    return get_kungfu_journal_folder() + "system/";
+}
+
+inline string get_paged_socket_file()
+{
+    return get_kungfu_socket_folder() + "paged.sock";
+}
 
 #endif //YIJINJING_DECLARE_H

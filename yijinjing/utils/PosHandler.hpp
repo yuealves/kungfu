@@ -149,6 +149,7 @@ public:
         return tickers;
     }
 
+#ifdef KUNGFU_BUILD_WITH_PYTHON
     boost::python::list get_py_tickers() const
     {
         boost::python::list tickers;
@@ -156,6 +157,7 @@ public:
             tickers.append((string)iter.key());
         return tickers;
     }
+#endif
 
     void print(KfLogPtr logger) const
     {

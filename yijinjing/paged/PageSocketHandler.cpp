@@ -54,7 +54,7 @@ void PageSocketHandler::run(IPageSocketUtil* _util)
     util = _util;
     logger = util->get_logger();
     _io.reset(new io_service());
-    _acceptor.reset(new local::stream_protocol::acceptor(*_io, local::stream_protocol::endpoint(PAGED_SOCKET_FILE)));
+    _acceptor.reset(new local::stream_protocol::acceptor(*_io, local::stream_protocol::endpoint(get_paged_socket_file())));
     _socket.reset(new local::stream_protocol::socket(*_io));
 
     _acceptor->async_accept(*_socket, boost::bind(&PageSocketHandler::handle_accept, this));

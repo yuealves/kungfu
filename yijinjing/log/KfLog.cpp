@@ -29,12 +29,8 @@
 #include <fstream>
 #include <unistd.h>
 
-#define LOG_CONFIGURATION_FOLDER "/opt/kungfu/master/etc/log4cplus/"
 #define LOG_CONFIGURATION_BASIC_FILENAME "default.properties"
 #define LOG_CONFIGURATION_STRATEGY_PATTERN_FILENAME "strategy.pattern"
-#define LOG_CONFIGURATION_BASIC_FILE LOG_CONFIGURATION_FOLDER LOG_CONFIGURATION_BASIC_FILENAME
-#define LOG_CONFIGURATION_STRATEGY_PATTERN_FILE LOG_CONFIGURATION_FOLDER LOG_CONFIGURATION_STRATEGY_PATTERN_FILENAME
-#define STRATEGY_LOG_FOLDER KUNGFU_LOG_FOLDER "strategy/"
 #define STRATEGY_LOG_MAX_FILE_SIZE 10 * 1024 * 1024
 #define STRATEGY_LOG_MAX_BACKUP_INDEX 10
 
@@ -42,6 +38,41 @@ USING_YJJ_NAMESPACE
 using namespace log4cplus;
 
 static bool configured = false;
+
+namespace {
+
+string get_kungfu_home_path()
+{
+    const char* value = std::getenv("YJJ_HOME");
+    if (value != nullptr && value[0] != '\0')
+        return ensure_kungfu_dir_suffix(value);
+    value = std::getenv("KUNGFU_HOME");
+    if (value != nullptr && value[0] != '\0')
+        return ensure_kungfu_dir_suffix(value);
+    return string("/opt/kungfu/master/");
+}
+
+string get_log_configuration_folder()
+{
+    return get_kungfu_home_path() + "etc/log4cplus/";
+}
+
+string get_log_configuration_basic_file()
+{
+    return get_log_configuration_folder() + LOG_CONFIGURATION_BASIC_FILENAME;
+}
+
+string get_log_configuration_strategy_pattern_file()
+{
+    return get_log_configuration_folder() + LOG_CONFIGURATION_STRATEGY_PATTERN_FILENAME;
+}
+
+string get_strategy_log_folder()
+{
+    return get_kungfu_log_folder() + "strategy/";
+}
+
+} // namespace
 
 bool KfLog::doConfigure(string configureName)
 {
@@ -69,13 +100,13 @@ KfLogPtr KfLog::getStrategyLogger(string name, string log_file_name)
 
 KfLog::KfLog(string name)
 {
-    doConfigure(LOG_CONFIGURATION_BASIC_FILE);
+    doConfigure(get_log_configuration_basic_file());
     logger = log4cplus::Logger::getInstance(name);
 }
 
 string KfLog::getConfigFolder()
 {
-    return LOG_CONFIGURATION_FOLDER;
+    return get_log_configuration_folder();
 }
 
 KfLogStrategy::KfLogStrategy(string name, string log_file_name)
@@ -83,11 +114,11 @@ KfLogStrategy::KfLogStrategy(string name, string log_file_name)
     if (configured)
         throw std::runtime_error("KfLogStrategy error: duplicate configuration!");
     std::stringstream ss;
-    ss << STRATEGY_LOG_FOLDER << log_file_name;
+    ss << get_strategy_log_folder() << log_file_name;
     if (log_file_name.find('.') == string::npos)
         ss << ".log";
     string pattern;
-    std::ifstream fin(LOG_CONFIGURATION_STRATEGY_PATTERN_FILE);
+    std::ifstream fin(get_log_configuration_strategy_pattern_file());
     std::getline(fin, pattern);
     // file appender
     SharedAppenderPtr fileAppender(new RollingFileAppender(ss.str(), STRATEGY_LOG_MAX_FILE_SIZE, STRATEGY_LOG_MAX_BACKUP_INDEX));

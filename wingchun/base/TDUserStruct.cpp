@@ -44,7 +44,7 @@ void TDUserInfoHelper::load(const string& user_name, bool need_write)
     if (address_book.find(user_name) == address_book.end())
     {
         std::stringstream ss;
-        ss << TD_USER_INFO_FOLDER << user_name << "." << source;
+        ss << get_td_user_info_folder() << user_name << "." << source;
         TDUserInfo* address = (TDUserInfo*)PageUtil::LoadPageBuffer(ss.str(), USER_INFO_SIZE, need_write, true);
         if (need_write)
         {
@@ -234,7 +234,7 @@ const TDUserInfo* TDUserInfoHelper::get_const_user_info(const string& user_name)
 TDEngineInfoHelper::TDEngineInfoHelper(short source, const string& name)
 {
     std::stringstream ss;
-    ss << TD_USER_INFO_FOLDER << name;
+    ss << get_td_user_info_folder() << name;
     info = (TDEngineInfo*)PageUtil::LoadPageBuffer(ss.str(), TD_ENGINE_INFO_SIZE, true, true);
     if (info->status != TD_INFO_NORMAL)
     {

@@ -29,10 +29,14 @@
 #include "ActivationCode.hpp"
 #endif
 
+#include <errno.h>
+#include <sys/stat.h>
+
 USING_YJJ_NAMESPACE
 
-#define TEMP_PAGE KUNGFU_JOURNAL_FOLDER "TEMP_PAGE"
-const string PstTempPage::PageFullPath = TEMP_PAGE;
+using json = nlohmann::json;
+
+const string PstTempPage::PageFullPath = get_kungfu_journal_folder() + "TEMP_PAGE";
 
 PstPidCheck::PstPidCheck(PageEngine *pe): engine(pe) {}
 
@@ -151,12 +155,12 @@ void PstKfController::go()
     }
 }
 
-boost::python::dict PstKfController::getInfo() const
+string PstKfController::getInfo() const
 {
-    boost::python::dict res;
+    json res;
     string switch_day;
-    boost::python::list engine_starts;
-    boost::python::list engine_ends;
+    json engine_starts = json::array();
+    json engine_ends = json::array();
     for (size_t i = 0; i < next_nanos.size(); i++)
     {
         string time_str = parseNano(next_nanos[i], "%Y-%m-%d %H:%M:%S");
@@ -167,15 +171,15 @@ boost::python::dict PstKfController::getInfo() const
                 switch_day = time_str;
                 break;
             case CONTROLLER_ENGINE_STARTS:
-                engine_starts.append(time_str);
+                engine_starts.push_back(time_str);
                 break;
             case CONTROLLER_ENGINE_ENDS:
-                engine_ends.append(time_str);
+                engine_ends.push_back(time_str);
                 break;
         }
     }
     res["switch_day"] = switch_day;
     res["engine_starts"] = engine_starts;
     res["engine_ends"] = engine_ends;
-    return res;
+    return res.dump();
 }

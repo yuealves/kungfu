@@ -106,14 +106,14 @@ JournalReaderPtr JournalReader::createReaderWithSys(const vector<string>& dirs,
 {
     vector<string> ndirs(dirs.begin(), dirs.end());
     vector<string> njnames(jnames.begin(), jnames.end());
-    ndirs.push_back(PAGED_JOURNAL_FOLDER);
+    ndirs.push_back(get_paged_journal_folder());
     njnames.push_back(PAGED_JOURNAL_NAME);
     return create(ndirs, njnames, startTime, readerName);
 }
 
 JournalReaderPtr JournalReader::createSysReader(const string& clientName)
 {
-    return JournalReader::create(PAGED_JOURNAL_FOLDER, PAGED_JOURNAL_NAME, getNanoTime(), clientName);
+    return JournalReader::create(get_paged_journal_folder(), PAGED_JOURNAL_NAME, getNanoTime(), clientName);
 }
 
 JournalReaderPtr JournalReader::createRevisableReader(const string& readerName)
@@ -128,7 +128,7 @@ JournalReaderPtr JournalReader::createRevisableReader(const string& readerName)
 #endif
     JournalReaderPtr jrp = JournalReaderPtr(new JournalReader(provider));
 
-    jrp->addJournal(PAGED_JOURNAL_FOLDER, PAGED_JOURNAL_NAME);
+    jrp->addJournal(get_paged_journal_folder(), PAGED_JOURNAL_NAME);
     jrp->jumpStart(getNanoTime());
     return jrp;
 }

@@ -31,13 +31,10 @@
 
 USING_YJJ_NAMESPACE
 
-using namespace boost::python;
 using json = nlohmann::json;
 
 std::mutex paged_mtx;
 
-#define COMM_FILE KUNGFU_JOURNAL_FOLDER "PAGE_ENGINE_COMM"
-const string commFileName = COMM_FILE;
 const int INTERVAL_IN_MILLISEC = 1000000;
 
 KfLogPtr static_logger;
@@ -66,7 +63,7 @@ void PageEngine::release_mutex() const
     paged_mtx.unlock();
 }
 
-PageEngine::PageEngine(): commBuffer(nullptr), commFile(commFileName), maxIdx(0),
+PageEngine::PageEngine(): commBuffer(nullptr), commFile(get_kungfu_journal_folder() + "PAGE_ENGINE_COMM"), maxIdx(0),
                           microsecFreq(INTERVAL_IN_MILLISEC),
                           task_running(false), last_switch_nano(0), comm_running(false)
 {
@@ -85,13 +82,14 @@ PageEngine::PageEngine(): commBuffer(nullptr), commFile(commFileName), maxIdx(0)
 
 PageEngine::~PageEngine()
 {
-    Py_Finalize();
 }
 
 void PageEngine::start()
 {
-    KF_LOG_INFO(logger, "reset socket: " << PAGED_SOCKET_FILE);
-    remove(PAGED_SOCKET_FILE);
+    const string socket_file = get_paged_socket_file();
+    const string journal_folder = get_paged_journal_folder();
+    KF_LOG_INFO(logger, "reset socket: " << socket_file);
+    remove(socket_file.c_str());
     // step 0: init commBuffer
     KF_LOG_INFO(logger, "loading page buffer: " << commFile);
     commBuffer = PageUtil::LoadPageBuffer(commFile, COMM_SIZE, true, true);
@@ -106,8 +104,8 @@ void PageEngine::start()
     {
         usleep(INTERVAL_IN_MILLISEC / 10);
     }
-    KF_LOG_INFO(logger, "creating writer: (f)" << PAGED_JOURNAL_FOLDER << " (n)" << PAGED_JOURNAL_NAME);
-    writer = JournalWriter::create(PAGED_JOURNAL_FOLDER, PAGED_JOURNAL_NAME, "paged");
+    KF_LOG_INFO(logger, "creating writer: (f)" << journal_folder << " (n)" << PAGED_JOURNAL_NAME);
+    writer = JournalWriter::create(journal_folder, PAGED_JOURNAL_NAME, "paged");
 
     if (microsecFreq <= 0)
         throw std::runtime_error("unaccepted task time interval");
@@ -519,154 +517,138 @@ bool PageEngine::switch_trading_day()
     return write("", MSG_TYPE_SWITCH_TRADING_DAY);
 }
 
-dict PageEngine::getStatus() const
+string PageEngine::get_status_json() const
 {
     acquire_mutex();
-    dict res;
-    res["Client"] = getClientInfo();
-    res["Pid"] = getPidInfo();
-    res["Task"] = getTaskInfo();
-    res["User"] = getUserInfo();
-    res["File"] = dict();
-    res["File"]["Read"] = getFileReaderInfo();
-    res["File"]["Write"] = getFileWriterInfo();
-    res["File"]["Locking"] = getLockingFiles();
+    json res;
+    res["Client"] = get_client_info_json();
+    res["Pid"] = get_pid_info_json();
+    res["Task"] = get_task_info_json();
+    res["User"] = get_user_info_json();
+    res["File"] = json::object();
+    res["File"]["Read"] = get_file_reader_info_json();
+    res["File"]["Write"] = get_file_writer_info_json();
+    res["File"]["Locking"] = get_locking_files_json();
     res["Time"] = parseNano(getNanoTime(), "%Y-%m-%d %H:%M:%S");
+    string status = res.dump();
     release_mutex();
-    return res;
+    return status;
 }
 
-dict PageEngine::getClientInfo() const
+json PageEngine::get_client_info_json() const
 {
-    dict info;
+    json info = json::object();
     for (auto const &item: clientJournals)
     {
         const string& key = item.first;
-        info[key] = dict();
-        list uIndice;
-        list tds;
         const PageClientInfo& cInfo = item.second;
-        for (auto idx: cInfo.user_index_vec)
-            uIndice.append(idx);
-        for (auto idx: cInfo.trade_engine_vec)
-            tds.append(idx);
-        info[key]["users"] = uIndice;
-        info[key]["trade_engine_vec"] = tds;
-        info[key]["registerTime"] = cInfo.reg_nano;
-        info[key]["is_writing"] = cInfo.is_writing;
-        info[key]["is_strategy"] = cInfo.is_strategy;
-        info[key]["rid_start"] = cInfo.rid_start;
-        info[key]["pid"] = cInfo.pid;
-        info[key]["hash_code"] = cInfo.hash_code;
+        json client_info;
+        client_info["users"] = cInfo.user_index_vec;
+        client_info["trade_engine_vec"] = cInfo.trade_engine_vec;
+        client_info["registerTime"] = cInfo.reg_nano;
+        client_info["is_writing"] = cInfo.is_writing;
+        client_info["is_strategy"] = cInfo.is_strategy;
+        client_info["rid_start"] = cInfo.rid_start;
+        client_info["pid"] = cInfo.pid;
+        client_info["hash_code"] = cInfo.hash_code;
+        info[key] = client_info;
     }
     return info;
 }
 
-dict PageEngine::getUserInfo() const
+json PageEngine::get_user_info_json() const
 {
-    dict info;
+    json info = json::object();
     for (size_t idx = 0; idx < maxIdx; idx++)
     {
         PageCommMsg* msg = GET_COMM_MSG(commBuffer, idx);
         if (msg->status == PAGED_COMM_ALLOCATED)
         {
-            info[idx] = boost::python::make_tuple(msg->folder, msg->name, msg->page_num);
+            info[std::to_string(idx)] = json::array({string(msg->folder), string(msg->name), (int)msg->page_num});
         }
     }
     return info;
 }
 
-boost::python::tuple PageEngine::getTaskInfo() const
+json PageEngine::get_task_info_json() const
 {
-    dict info;
+    json info = json::object();
     for (auto const &item: tasks)
     {
-        info[item.first] = item.second->getInfo();
+        info[item.first] = json::parse(item.second->getInfo());
     }
-    return boost::python::make_tuple(((task_running)? "running": "stopped"), microsecFreq, info);
+    return {
+            {"state", (task_running ? "running" : "stopped")},
+            {"microsecond_freq", microsecFreq},
+            {"info", info}
+    };
 }
 
-dict PageEngine::getPidInfo() const
+json PageEngine::get_pid_info_json() const
 {
-    dict info;
+    json info = json::object();
     for (auto const &item: pidClient)
     {
-        list names;
-        for (auto const name: item.second)
-            names.append(name);
-        info[item.first] = names;
+        info[std::to_string(item.first)] = item.second;
     }
     return info;
 }
 
-dict PageEngine::getFileReaderInfo() const
+json PageEngine::get_file_reader_info_json() const
 {
-    dict info;
+    json info = json::array();
     for (auto const &item: fileReaderCounts)
     {
         const PageCommMsg& msg = item.first;
-        boost::python::tuple key = boost::python::make_tuple(msg.folder, msg.name, msg.page_num, msg.last_page_num, msg.is_writer);
-        info[key] = item.second;
+        info.push_back({
+                {"folder", string(msg.folder)},
+                {"name", string(msg.name)},
+                {"page_num", (int)msg.page_num},
+                {"last_page_num", (int)msg.last_page_num},
+                {"is_writer", msg.is_writer},
+                {"count", item.second}
+        });
     }
     return info;
 }
 
-dict PageEngine::getFileWriterInfo() const
+json PageEngine::get_file_writer_info_json() const
 {
-    dict info;
+    json info = json::array();
     for (auto const &item: fileWriterCounts)
     {
         const PageCommMsg& msg = item.first;
-        boost::python::tuple key = boost::python::make_tuple(msg.folder, msg.name, msg.page_num, msg.last_page_num, msg.is_writer);
-        info[key] = item.second;
+        info.push_back({
+                {"folder", string(msg.folder)},
+                {"name", string(msg.name)},
+                {"page_num", (int)msg.page_num},
+                {"last_page_num", (int)msg.last_page_num},
+                {"is_writer", msg.is_writer},
+                {"count", item.second}
+        });
     }
     return info;
 }
 
-list PageEngine::getLockingFiles() const
+json PageEngine::get_locking_files_json() const
 {
-    list files;
+    json files = json::array();
     for (auto const &iter: fileAddrs)
-        files.append(iter.first);
+        files.push_back(iter.first);
     return files;
 }
 
 string getSocketFileName()
 {
-    return PAGED_SOCKET_FILE;
+    return get_paged_socket_file();
 }
 
 string getJournalFolder()
 {
-    return PAGED_JOURNAL_FOLDER;
+    return get_paged_journal_folder();
 }
 
 string getJournalName()
 {
     return PAGED_JOURNAL_NAME;
-}
-
-BOOST_PYTHON_MODULE(libpaged)
-{
-    class_<PageEngine, boost::shared_ptr<PageEngine> >("PageEngine", init<>())
-    .def("start", &PageEngine::start)
-    .def("stop", &PageEngine::stop)
-    .def("setFreq", &PageEngine::set_freq, (arg("seconds")=0.1))
-    .def("addTask", &PageEngine::add_task)
-    .def("removeTask", &PageEngine::remove_task)
-    .def("status", &PageEngine::getStatus)
-    .def("write", &PageEngine::write, (arg("content"), arg("msg_type"), arg("is_last")=true, arg("source")=0))
-    .def("switch_trading_day", &PageEngine::switch_trading_day);
-
-    class_<PstBase, boost::shared_ptr<PstBase>, boost::noncopyable>("PstBase", no_init);
-    class_<PstTimeTick, bases<PstBase>, boost::shared_ptr<PstTimeTick> >("TimeTick", init<PageEngine* >());
-    class_<PstTempPage, bases<PstBase>, boost::shared_ptr<PstTempPage> >("TempPage", init<PageEngine* >());
-    class_<PstKfController, bases<PstBase>, boost::shared_ptr<PstKfController> >("Controller", init<PageEngine* >())
-    .def("set_switch_day_time", &PstKfController::setDaySwitch)
-    .def("add_engine_start_time", &PstKfController::addEngineStart)
-    .def("add_engine_end_time", &PstKfController::addEngineEnd);
-
-    def("socketf", &getSocketFileName);
-    def("jfolder", &getJournalFolder);
-    def("jname", &getJournalName);
 }

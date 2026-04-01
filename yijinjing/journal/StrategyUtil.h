@@ -28,8 +28,15 @@
 
 YJJ_NAMESPACE_START
 
-#define BL_BASE_FOLDER KUNGFU_JOURNAL_FOLDER "strategy/"
-#define BL_REPLAY_FOLDER KUNGFU_JOURNAL_FOLDER "strategy_replay/"
+inline string get_strategy_journal_folder()
+{
+    return get_kungfu_journal_folder() + "strategy/";
+}
+
+inline string get_strategy_replay_journal_folder()
+{
+    return get_kungfu_journal_folder() + "strategy_replay/";
+}
 
 FORWARD_DECLARE_PTR(StrategySocketHandler);
 FORWARD_DECLARE_PTR(JournalWriter);
@@ -95,10 +102,12 @@ public:
     int get_rid();
     /** get request id range */
     IntPair getRequestIds() const;
+#ifdef KUNGFU_BUILD_WITH_PYTHON
     /** get request id (python) */
     boost::python::tuple getPyRids() const;
     /** python interface for subscription */
     bool pySubscribe(boost::python::list tickers, int source);
+#endif
 
 public:
     /** destructor */

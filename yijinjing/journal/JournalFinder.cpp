@@ -29,7 +29,7 @@
 USING_YJJ_NAMESPACE
 
 JournalPair getSystemJournalPair(short source) {
-    return {PAGED_JOURNAL_FOLDER, PAGED_JOURNAL_NAME};
+    return {get_paged_journal_folder(), PAGED_JOURNAL_NAME};
 }
 
 void JournalFinder::addJournalInfo(std::string name, std::string folder) {
@@ -72,7 +72,8 @@ JournalFinder::JournalFinder() {
 
     loadJournalInfo(0, getSystemJournalPair);
 
-    boost::filesystem::path bl_journal_folder(BL_BASE_FOLDER);
+    const string strategy_folder = get_strategy_journal_folder();
+    boost::filesystem::path bl_journal_folder(strategy_folder);
     boost::regex pattern(JOURNAL_NAME_PATTERN);
     vector<short> res;
     boost::unordered_set<string> strategy_names;
@@ -82,7 +83,7 @@ JournalFinder::JournalFinder() {
         if (boost::regex_match(filename, result, pattern)) {
             std::string journal_name(result[1].first, result[1].second);
             if (strategy_names.find(journal_name) == strategy_names.end()) {
-                addJournalInfo(journal_name, BL_BASE_FOLDER);
+                addJournalInfo(journal_name, strategy_folder);
                 strategy_names.insert(journal_name);
             }
         }

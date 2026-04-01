@@ -29,11 +29,14 @@
 #include "PageSocketHandler.h"
 #include "PageServiceTask.h"
 #include "JournalWriter.h"
+#include "json.hpp"
 
 #include <utility>
 #include <thread>
 
 YJJ_NAMESPACE_START
+
+using json = nlohmann::json;
 
 FORWARD_DECLARE_PTR(PstBase);
 typedef boost::shared_ptr<std::thread> ThreadPtr;
@@ -113,8 +116,8 @@ public:
     bool write(string content, byte msg_type, bool is_last=true, short source=0);
     /** return true if msg is written in system journal */
     bool switch_trading_day();
-    /** get status in python dictionary */
-    boost::python::dict  getStatus() const;
+    /** get status as json string for optional language bindings */
+    string get_status_json() const;
 
 public:
     // functions required by IPageSocketUtil
@@ -162,15 +165,18 @@ private:
     /** initialize the page assigned in comm msg */
     byte initiate_page(const PageCommMsg& msg);
 
-    /** helper functions for getStatus */
-    boost::python::dict  getClientInfo() const;
-    boost::python::dict  getPidInfo() const;
-    boost::python::dict  getUserInfo() const;
-    boost::python::dict  getFileReaderInfo() const;
-    boost::python::dict  getFileWriterInfo() const;
-    boost::python::list  getLockingFiles() const;
-    boost::python::tuple getTaskInfo() const;
+    json get_client_info_json() const;
+    json get_pid_info_json() const;
+    json get_user_info_json() const;
+    json get_file_reader_info_json() const;
+    json get_file_writer_info_json() const;
+    json get_locking_files_json() const;
+    json get_task_info_json() const;
 };
+
+string getSocketFileName();
+string getJournalFolder();
+string getJournalName();
 
 YJJ_NAMESPACE_END
 

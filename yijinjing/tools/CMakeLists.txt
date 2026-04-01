@@ -16,8 +16,18 @@ CMAKE_MINIMUM_REQUIRED(VERSION 3.7)
 PROJECT(tools)
 
 ADD_EXECUTABLE(journal_tool JournalTool.cpp)
-TARGET_LINK_LIBRARIES(journal_tool journal)
+TARGET_LINK_LIBRARIES(journal_tool journal ${BOOST_LIBRARYDIR}/libboost_program_options.so)
+SET_TARGET_PROPERTIES(journal_tool PROPERTIES
+        BUILD_RPATH "${CMAKE_BINARY_DIR}/yijinjing/journal;${CMAKE_BINARY_DIR}/yijinjing/log;${BOOST_LIBRARYDIR}"
+        INSTALL_RPATH "$ORIGIN/../lib/yijinjing:${BOOST_LIBRARYDIR}")
+
+ADD_EXECUTABLE(paged_launcher PagedLauncher.cpp)
+TARGET_LINK_LIBRARIES(paged_launcher paged)
+SET_TARGET_PROPERTIES(paged_launcher PROPERTIES
+        BUILD_RPATH "${CMAKE_BINARY_DIR}/yijinjing/paged;${CMAKE_BINARY_DIR}/yijinjing/journal;${CMAKE_BINARY_DIR}/yijinjing/log;${BOOST_LIBRARYDIR}"
+        INSTALL_RPATH "$ORIGIN/../lib/yijinjing:${BOOST_LIBRARYDIR}")
+
 file(COPY journal_dumper DESTINATION .)
 
-INSTALL(TARGETS journal_tool DESTINATION "bin")
+INSTALL(TARGETS journal_tool paged_launcher DESTINATION "bin")
 INSTALL(FILES journal_dumper DESTINATION "bin")
