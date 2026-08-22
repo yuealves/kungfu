@@ -116,33 +116,79 @@ public:
 
 };
 
+/** telemetry: number of merge re-validation retries triggered in getNextFrame
+ *  (process-wide counter; each reader is driven by a single thread in practice,
+ *  a lost increment under exotic multi-threaded use is harmless for telemetry) */
+inline unsigned long& mergeRevalidateRetryCount()
+{
+    static unsigned long count = 0;
+    return count;
+}
+
 inline FramePtr JournalReader::getNextFrame()
 {
-    long  minNano = TIME_TO_LAST;
-    void* res_address = nullptr;
-    for (JournalPtr& journal: journals)
+    void*  res_address = nullptr;
+    size_t res_idx = 0;
+    for (int attempt = 0; attempt < 4; ++attempt)  // monotone writer: converges in 1 pass
     {
-        FrameHeader* header = (FrameHeader*)(journal->locateFrame());
-        if (header != nullptr)
+        long     minNano  = TIME_TO_LAST;
+        unsigned emptyMask = 0;   // bit idx set: journal idx looked empty in this pass
+        res_address = nullptr;
+        for (size_t idx = 0; idx < journals.size(); ++idx)
         {
-            long nano = header->nano;
-            if (minNano == TIME_TO_LAST || nano < minNano)
+            FrameHeader* header = (FrameHeader*)(journals[idx]->locateFrame());
+            if (header == nullptr)
             {
-                minNano = nano;
+                if (idx < sizeof(emptyMask) * 8)
+                    emptyMask |= (1u << idx);
+                continue;
+            }
+            if (minNano == TIME_TO_LAST || header->nano < minNano)
+            {
+                minNano = header->nano;
                 res_address = header;
-                curJournal = journal;
+                curJournal = journals[idx];
+                res_idx = idx;
             }
         }
+        if (res_address == nullptr)
+            return FramePtr();   // idle path: identical cost to before
+
+        // TOCTOU fix (live-tail cross-journal delivery inversion): streams scanned
+        // before the winner were sampled earlier; a frame published between the two
+        // samplings may hide in a prefix stream that looked empty. Re-scan exactly
+        // those streams (the exact hazard set). Soundness relies on:
+        //   L1 per-stream FIFO: a hidden smaller-nano frame can only sit at a head;
+        //   L2 single writer thread across the data journals => global nano order ==
+        //      write order => any frame with nano < winner's was published first;
+        //   L3 x86 TSO in-order store visibility => published-before-winner implies
+        //      visible no later than the winner => surely visible at this re-scan.
+        // Suffix streams were sampled after the winner and cannot hide such a frame;
+        // prefix streams whose head was visible already contributed their minimum.
+        bool stable = true;
+        for (size_t idx = 0; idx < res_idx; ++idx)
+        {
+            if (idx < sizeof(emptyMask) * 8 && !(emptyMask & (1u << idx)))
+                continue;   // head was visible in this pass and already lost the min
+            FrameHeader* header = (FrameHeader*)(journals[idx]->locateFrame());
+            if (header != nullptr && header->nano < minNano)
+            {
+                stable = false;
+                ++mergeRevalidateRetryCount();
+                break;
+            }
+        }
+        if (stable)
+            break;
+        // rare: an in-flight frame surfaced with smaller nano -> re-run the merge.
+        // The attempt cap is only a defensive net (degrades to pre-fix behaviour).
     }
     if (res_address != nullptr)
     {
         curJournal->passFrame();
         return FramePtr(new Frame(res_address));
     }
-    else
-    {
-        return FramePtr();
-    }
+    return FramePtr();
 }
 
 YJJ_NAMESPACE_END
