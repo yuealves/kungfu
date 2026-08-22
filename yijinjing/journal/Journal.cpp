@@ -80,6 +80,13 @@ void Journal::loadNextPage()
     else
     {   // allocate new page
         PagePtr newPage = pageProvider->getPage(directory, shortName, serviceIdx, curPage->getPageNum() + 1);
+        // Next page not ready (reader outran the writer at a page boundary, paged
+        // answers PAGED_COMM_NON_EXIST for non-writers): stay on the current page.
+        // Releasing it here would null out curPage, and the next call would fall
+        // into the branch above and re-load PAGE 1 -- replaying the whole journal
+        // (massive duplicate frames). Callers see PAGE_END as "no frame" and retry.
+        if (newPage.get() == nullptr)
+            return;
         // stop current page
         if (isWriting)
         {
