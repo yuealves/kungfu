@@ -28,6 +28,8 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <sstream>
 
 #include <boost/regex.hpp>
@@ -105,7 +107,18 @@ PageHeader PageUtil::GetPageHeader(const string &dir, const string &jname, short
 
 void* PageUtil::LoadPageBuffer(const string& path, int size, bool isWriting, bool quickMode)
 {
-    int fd = open(path.c_str(), (isWriting) ? (O_RDWR | O_CREAT) : O_RDONLY, (mode_t)0600);
+    // Opt-in read-only sharing for market-data journals. Keep page-server IPC
+    // private, and keep the historical 0600 default for every other deployment.
+    // TEMP_PAGE is renamed into a journal page by PstTempPage, so it must use
+    // the same creation mode as pages created directly. Existing files retain
+    // their permissions; umask may further restrict these creation modes.
+    const char* shared = std::getenv("KUNGFU_JOURNAL_SHARED_READ");
+    const string basename = path.substr(path.find_last_of('/') + 1);
+    const bool journal = (basename.size() >= 8 &&
+                          basename.compare(basename.size() - 8, 8, ".journal") == 0)
+                         || basename == "TEMP_PAGE";
+    const mode_t mode = journal && shared && std::strcmp(shared, "1") == 0 ? 0644 : 0600;
+    int fd = open(path.c_str(), (isWriting) ? (O_RDWR | O_CREAT) : O_RDONLY, mode);
 
     if (fd < 0)
     {
